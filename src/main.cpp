@@ -193,36 +193,37 @@ struct ThrottleCmd {
 
 static ThrottleCmd readThrottle3Way()
 {
-    // Centro do pot = sempre neutro (A=0, R=0, F=0).
-    // Extremos = frente ou ré; THROTTLE_SWAP_FWD_REV troca os lados.
     ThrottleCmd out{0, 0, 0};
     const int raw = readAdcAvg(PIN_POT_THROTTLE);
 
     const int cen = cal.throttleCenter;
     const int dz = THROTTLE_CENTER_DEADZONE;
 
-    if (raw > cen + dz) {
-        // Zona "acima do centro" no ADC
+    // Verifica qual extremo corresponde a "puxar o gatilho para trás"
+    // Se puxar para trás aumentar o valor do ADC:
+    if (!THROTTLE_SWAP_FWD_REV && raw > cen + dz) {
         int a = map(raw, cen + dz, cal.throttleMax, 0, 100);
-        a = constrain(a, 0, 100);
-        out.a = a;
+        out.a = constrain(a, 0, 100);
         out.f = 0;
-        out.r = THROTTLE_SWAP_FWD_REV ? 1 : 0;  // normal=frente, swap=ré
-    } else if (raw < cen - dz) {
-        // Zona "abaixo do centro" no ADC
-        int a = map(raw, cen - dz, cal.throttleMin, 0, 100);
-        a = constrain(a, 0, 100);
-        out.a = a;
-        out.f = 0;
-        out.r = THROTTLE_SWAP_FWD_REV ? 0 : 1;  // normal=ré, swap=frente
-    } else {
-        // Meio: neutro / freio (sempre)
-        out.a = 0;
         out.r = 0;
-        out.f = 0;
     }
+    // Se puxar para trás diminuir o valor do ADC (potenciômetro invertido):
+    else if (THROTTLE_SWAP_FWD_REV && raw < cen - dz) {
+        int a = map(raw, cen - dz, cal.throttleMin, 0, 100);
+        out.a = constrain(a, 0, 100);
+        out.f = 0;
+        out.r = 0;
+    }
+    // Meio (neutro) OU gatilho empurrado para frente = motor 100% desligado
+    else {
+        out.a = 0;
+        out.f = 100; // Sinaliza freio/parada imediata para o carro
+        out.r = 0;
+    }
+
     return out;
 }
+
 
 static void handleGyroButtons()
 {
