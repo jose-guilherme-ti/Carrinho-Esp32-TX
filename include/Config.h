@@ -26,7 +26,7 @@
 
 // Zona morta do throttle em torno do centro (ADC counts)
 // O MEIO do pot continua sempre neutro/freio (A=0, R=0)
-#define THROTTLE_CENTER_DEADZONE  80
+#define THROTTLE_CENTER_DEADZONE  250
 
 // true = inverte só a direção (esquerda/direita)
 #define STEER_INVERT        false

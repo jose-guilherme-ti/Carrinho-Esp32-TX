@@ -168,21 +168,32 @@ static void runCalibration()
 }
 
 // Direção 0–180
+// Direção 0–180 com curva exponencial (suave no centro, total nas pontas)
 static int readSteerDeg()
 {
     int raw = readAdcAvg(PIN_POT_STEER);
     if (STEER_INVERT) raw = 4095 - raw;
 
-    int deg;
+    // Normaliza de -1.0 (esquerda) a +1.0 (direita)
+    float norm = 0.0f;
     if (raw <= cal.steerCenter) {
-        deg = map(raw, cal.steerMin, cal.steerCenter, 0, 90);
+        norm = -((float)(cal.steerCenter - raw) / (float)max(1, cal.steerCenter - cal.steerMin));
     } else {
-        deg = map(raw, cal.steerCenter, cal.steerMax, 90, 180);
+        norm = (float)(raw - cal.steerCenter) / (float)max(1, cal.steerMax - cal.steerCenter);
     }
+    norm = constrain(norm, -1.0f, 1.0f);
+
+    // Aplica Expo (0.45f = 45% mais suave no centro; aumente até 0.65f se quiser ainda mais manso)
+    const float expo = 0.45f;
+    float curved = (1.0f - expo) * norm + expo * (norm * norm * norm);
+
+    int deg = 90 + (int)roundf(curved * 90.0f);
     deg = constrain(deg, 0, 180);
-    if (abs(deg - 90) <= STEER_DEADZONE_DEG) deg = 90;
+
+    if (abs(deg - 90) <= 5) deg = 90; // Zona morta confortável em reta
     return deg;
 }
+
 
 // Throttle 3 zonas → A, F, R
 struct ThrottleCmd {
